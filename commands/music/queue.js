@@ -16,7 +16,8 @@ module.exports = {
             .setColor(0x0099FF)
             .setTitle('目前歌單')
             .setDescription(
-                queue.map((song, index) => `${index === 0 ? '**[正在播放]**' : `**${index}.**`} ${song.title} (由 ${song.requester} 點播)`).join('\n')
+                queue.slice(0, 15).map((song, index) => `${index === 0 ? '**[正在播放]**' : `**${index}.**`} ${song.title} (由 ${song.requester} 點播)`).join('\n')
+                + (queue.length > 15 ? `\n…還有 ${queue.length - 15} 首` : '')
             );
 
         await interaction.reply({ embeds: [embed] });

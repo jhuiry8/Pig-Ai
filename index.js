@@ -1,8 +1,13 @@
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
-const { Client, Collection, GatewayIntentBits, Partials, Events } = require('discord.js');
-const { GoogleGenAI } = require('@google/genai');
+const { Client, Collection, GatewayIntentBits, Partials, Events, MessageFlags } = require('discord.js');
+const ai = require('./utils/ai');
+
+if (!process.env.DISCORD_TOKEN) {
+    console.error('缺少 DISCORD_TOKEN，請先照 .env.example 建立 .env。');
+    process.exit(1);
+}
 
 const client = new Client({ 
     intents: [
@@ -13,16 +18,6 @@ const client = new Client({
     ],
     partials: [Partials.Channel]
 });
-
-// 初始化 Gemini
-let ai;
-if (process.env.GEMINI_API_KEY) {
-    try {
-        ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    } catch(e) {
-        console.error("Gemini init error", e);
-    }
-}
 
 client.commands = new Collection();
 const foldersPath = path.join(__dirname, 'commands');
@@ -49,6 +44,9 @@ client.once(Events.ClientReady, c => {
 
 client.on(Events.InteractionCreate, async interaction => {
     if (!interaction.isChatInputCommand()) return;
+    if (!interaction.inGuild()) {
+        return interaction.reply({ content: '豬腦只在伺服器裡工作，私訊不行喔。', flags: MessageFlags.Ephemeral });
+    }
 
     const command = interaction.client.commands.get(interaction.commandName);
 
@@ -62,48 +60,33 @@ client.on(Events.InteractionCreate, async interaction => {
     } catch (error) {
         console.error(error);
         if (interaction.replied || interaction.deferred) {
-            await interaction.followUp({ content: '執行指令時發生錯誤！', ephemeral: true });
+            await interaction.followUp({ content: '執行指令時發生錯誤！', flags: MessageFlags.Ephemeral }).catch(() => {});
         } else {
-            await interaction.reply({ content: '執行指令時發生錯誤！', ephemeral: true });
+            await interaction.reply({ content: '執行指令時發生錯誤！', flags: MessageFlags.Ephemeral }).catch(() => {});
         }
     }
 });
 
 // AI 自由聊天 (當有人標記機器人時觸發)
-const systemPrompt = `你是一個名為「豬腦」的 Discord 機器人。
-你的說話風格有點屁孩、喜歡吐槽，但還是會回答問題。
-你會用繁體中文回應。
-如果遇到不懂的問題，你可以隨便敷衍過去。
-請不要在回覆中加入 markdown 的標題，直接口語化回答。`;
-
 client.on(Events.MessageCreate, async message => {
-    if (message.author.bot) return;
+    if (message.author.bot || !message.mentions.users.has(client.user.id)) return;
 
-    // 如果使用者 @機器人
-    if (message.mentions.has(client.user)) {
-        if (!ai) {
-            return message.reply('目前尚未設定 Gemini API Key，所以豬腦還沒變聰明。請主人先去設定 `.env`。');
-        }
+    if (!ai.isReady()) return message.reply(ai.NOT_READY);
 
-        const userMessage = message.content.replace(`<@${client.user.id}>`, '').trim();
-        if (!userMessage) return message.reply('幹嘛？');
+    const userMessage = message.content.replace(new RegExp(`<@!?${client.user.id}>`, 'g'), '').trim();
+    if (!userMessage) return message.reply('幹嘛？');
 
-        try {
-            await message.channel.sendTyping();
-            const response = await ai.models.generateContent({
-                model: 'gemini-2.5-flash',
-                contents: [
-                    { role: 'user', parts: [{ text: systemPrompt }] },
-                    { role: 'model', parts: [{ text: '了解，我現在是「豬腦」了。有屁快放！' }] },
-                    { role: 'user', parts: [{ text: userMessage }] }
-                ]
-            });
-            await message.reply(response.text);
-        } catch (error) {
-            console.error('Gemini API Error:', error);
-            await message.reply('豬腦當機了，等下再吵我。');
-        }
+    try {
+        await message.channel.sendTyping();
+        const [first, ...rest] = ai.splitForDiscord(await ai.ask(userMessage));
+        await message.reply(first);
+        for (const chunk of rest) await message.channel.send(chunk);
+    } catch (error) {
+        console.error('Gemini API Error:', error);
+        await message.reply('豬腦當機了，等下再吵我。').catch(() => {});
     }
 });
+
+process.on('unhandledRejection', error => console.error('Unhandled promise rejection:', error));
 
 client.login(process.env.DISCORD_TOKEN);

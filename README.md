@@ -3,7 +3,7 @@
   <p>一個現代化、聰明且具備完整音樂播放系統的 Discord 機器人</p>
   
   [![Discord.js](https://img.shields.io/badge/Discord.js-v14-blue.svg?logo=discord&logoColor=white)](https://discord.js.org)
-  [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D16.14.0-brightgreen.svg?logo=node.js)](https://nodejs.org/)
+  [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.12.0-brightgreen.svg?logo=node.js)](https://nodejs.org/)
   [![Gemini API](https://img.shields.io/badge/AI-Google_Gemini-orange.svg?logo=google)](https://aistudio.google.com/)
   [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 </div>
@@ -24,7 +24,7 @@
 ## 🚀 快速開始 (Getting Started)
 
 ### 1. 環境需求 (Prerequisites)
-*   **Node.js**: `v16.14.0` 或以上版本 (強烈建議使用 `v18+` 以獲得最佳效能)
+*   **Node.js**: `v22.12.0` 或以上版本（Discord 語音加密需要新版 `@discordjs/voice`，它只支援 Node 22.12+）
 *   **Discord Bot Token**: 至 [Discord Developer Portal](https://discord.com/developers/applications) 申請
 *   **Gemini API Key**: 至 [Google AI Studio](https://aistudio.google.com/) 免費申請
 
@@ -36,7 +36,7 @@
    ```
 
 2. **設定環境變數**
-   在專案根目錄建立一個 `.env` 檔案，並填入以下內容：
+   複製 `.env.example` 成 `.env`，並填入以下內容：
    ```env
    DISCORD_TOKEN=你的_DISCORD_BOT_TOKEN
    CLIENT_ID=你的_DISCORD_CLIENT_ID
@@ -77,6 +77,15 @@
 
 ---
 
+## 🛠️ 常見問題 (Troubleshooting)
+
+*   **機器人進了語音頻道但沒有聲音**：確認機器人在該頻道有「連線」和「說話」權限。`npm install` 時 `ffmpeg-static` 會下載 ffmpeg，如果下載失敗，請自行安裝 ffmpeg 並確認在 PATH 中。
+*   **`/play` 回「找不到這首歌」**：私人影片、年齡限制影片和直播都不能播。YouTube 常常改版，若一般影片也突然都播不了，請執行 `npm update @distube/ytdl-core`。
+*   **改了指令沒出現**：執行 `npm run deploy` 重新註冊，Discord 全域指令最多可能要等一小時才會更新。
+*   **測試**：`npm test` 會用假的 Discord 和 YouTube 模組測試歌單邏輯，不需要 Bot Token。
+
+---
+
 ## 📂 專案架構 (Project Structure)
 
 ```text
@@ -89,7 +98,8 @@ Pig-Ai/
 ├── index.js             # 機器人主程式入口與事件監聽
 ├── deploy-commands.js   # 註冊 Slash Commands 的腳本
 ├── package.json         # 專案依賴管理
-├── .env                 # (需自行建立) 環境變數設定檔
+├── .env.example         # 環境變數範本（複製成 .env 再填）
+├── test/                # 測試（npm test）
 └── .gitignore           # Git 忽略清單
 ```
 
